@@ -1299,7 +1299,13 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         img.alt = '';
         img.loading = 'lazy';
         img.decoding = 'async';
-        img.addEventListener('error', () => card.remove(), { once: true });
+        // Drive sometimes hiccups on the first request. Retry once before giving up on a photo.
+        let retried = false;
+        img.addEventListener('error', () => {
+          if (retried) { card.remove(); return; }
+          retried = true;
+          setTimeout(() => { img.src = photo.thumb + (photo.thumb.includes('?') ? '&' : '?') + 'r=1'; }, 1500);
+        });
 
         const cap = document.createElement('span');
         cap.className = 'photo-cap';
