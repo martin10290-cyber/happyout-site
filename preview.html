@@ -130,7 +130,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   .hero-loc{font-weight:800;font-size:.85rem;background:var(--white);border:3px solid var(--ink);border-radius:999px;padding:5px 12px;white-space:nowrap;}
   .hero-head{margin:28px 0 0;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;font-size:clamp(4.1rem,21vw,13.5rem);color:var(--ink);}
   .hero-head .line{display:block;white-space:nowrap;}
-  .hero-head .ch{display:inline-block;font-stretch:var(--w,100%);transition:font-stretch .5s var(--ease-out);will-change:font-stretch;}
+  .hero-head .ch{display:inline-block;transform-origin:50% 100%;will-change:transform;backface-visibility:hidden;}
   .hero-head .line2{color:var(--white);-webkit-text-stroke:3px var(--ink);paint-order:stroke fill;text-shadow:0 7px 0 var(--ink);}
   .hero-sub{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:22px 0 0;}
   .smile{font-family:var(--body);font-weight:900;font-size:clamp(1.6rem,6.2vw,2.6rem);line-height:1;color:var(--ink);}
@@ -155,8 +155,8 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 
   /* Velocity marquee */
   .vmarq{background:var(--ink);color:var(--white);overflow:hidden;white-space:nowrap;padding:14px 0;border-block:3px solid var(--ink);}
-  .vmarq-track{display:inline-flex;will-change:transform;}
-  .vmarq-track span{font-family:var(--display);font-weight:900;font-style:italic;text-transform:uppercase;font-size:clamp(1.7rem,6vw,3.2rem);font-stretch:var(--vs,110%);line-height:1;padding-right:.5em;display:inline-flex;align-items:center;gap:.5em;transform:skewX(var(--sk,0deg));}
+  .vmarq-track{display:inline-flex;will-change:transform;transform-origin:50% 50%;}
+  .vmarq-track span{font-family:var(--display);font-weight:900;font-style:italic;text-transform:uppercase;font-size:clamp(1.7rem,6vw,3.2rem);font-stretch:115%;line-height:1;padding-right:.5em;display:inline-flex;align-items:center;gap:.5em;}
   .vmarq-track i{font-style:normal;color:var(--sun);}
   .vmarq-track b{color:var(--pink);font-weight:900;}
 
@@ -1375,7 +1375,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
     // Size big headlines so their longest line fills the width without spilling over.
     function fitText() {
-      kinetic.forEach(s => s.style.fontStretch = '100%');
+      kinetic.forEach(s => s.style.transform = 'none');
       document.querySelectorAll('[data-fit]').forEach(h => {
         h.style.fontSize = '100px';
         const avail = h.parentElement.clientWidth;
@@ -1392,6 +1392,15 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     // Scroll-linked effects: progress bar, marquee speed, letter stretch, active dock tab.
     const bar = document.getElementById('progressBar');
     const vmarq = document.getElementById('vmarq');
+    let docMax = 0;
+    const measureDoc = () => { docMax = document.documentElement.scrollHeight - innerHeight; };
+    measureDoc(); addEventListener('resize', measureDoc); addEventListener('load', measureDoc);
+    if ('ResizeObserver' in window) new ResizeObserver(measureDoc).observe(document.body);
+    let marqW = 0;
+    const measureMarq = () => { vmarq.style.transform = 'none'; marqW = vmarq.scrollWidth / 2; };
+    measureMarq();
+    addEventListener('resize', measureMarq);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(measureMarq);
     let lastY = scrollY, vel = 0, mx = 0, t0 = performance.now(), heroVisible = true, marqVisible = true, tapBoost = 0;
     const hero = document.getElementById('top');
     if ('IntersectionObserver' in window) {
@@ -1406,17 +1415,16 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       const y = scrollY;
       const dy = y - lastY; lastY = y;
       vel += ((dy / Math.max(dt, 1)) - vel) * .12;
-      const max = document.documentElement.scrollHeight - innerHeight;
-      bar.style.setProperty('--p', max > 0 ? (y / max).toFixed(4) : 0);
+      const max = docMax;
+      if (dy || !frame.done) { bar.style.setProperty('--p', max > 0 ? (y / max).toFixed(4) : 0); frame.done = 1; }
       if (!REDUCED && marqVisible) {
         const speed = 1.1 + Math.min(Math.abs(vel) * 2.2, 9);
         mx -= speed * dt * .06 * (vel < -0.05 ? -1 : 1);
-        const w = vmarq.scrollWidth / 2;
+        const w = marqW;
         if (w) { mx = ((mx % w) - w) % w; }
-        vmarq.style.transform = `translate3d(${mx}px,0,0)`;
         const sk = Math.max(-14, Math.min(14, -vel * 9));
-        vmarq.style.setProperty('--sk', sk.toFixed(2) + 'deg');
-        vmarq.style.setProperty('--vs', (110 + Math.min(Math.abs(vel) * 18, 40)).toFixed(1) + '%');
+        const sx = 1 + Math.min(Math.abs(vel) * .12, .25);
+        vmarq.style.transform = `translate3d(${mx.toFixed(1)}px,0,0) skewX(${sk.toFixed(2)}deg) scaleX(${sx.toFixed(3)})`;
       }
       if (!REDUCED && heroVisible) {
         {
@@ -1424,8 +1432,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
           const tt = now / 1000;
           const boost = Math.min(Math.abs(vel) * 14, 10) + tapBoost * 18;
           kinetic.forEach((s, i) => {
-            const w2 = 98 + (16 + tapBoost * 10) * Math.sin(tt * (3.2 + tapBoost * 6) - i * .55) + boost;
-            s.style.fontStretch = Math.max(66, Math.min(124, w2)).toFixed(1) + '%';
+            const k = 1 + ((.1 + tapBoost * .08) * Math.sin(tt * (3.2 + tapBoost * 6) - i * .55) + boost / 100);
+            s.style.transform = `scaleX(${Math.max(.8, Math.min(1.2, k)).toFixed(3)})`;
           });
         }
       }
