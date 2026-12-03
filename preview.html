@@ -155,8 +155,8 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 
   /* Velocity marquee */
   .vmarq{background:var(--ink);color:var(--white);overflow:hidden;white-space:nowrap;padding:14px 0;border-block:3px solid var(--ink);}
-  .vmarq-track{display:inline-flex;will-change:transform;transform-origin:50% 50%;}
-  .vmarq-track span{font-family:var(--display);font-weight:900;font-style:italic;text-transform:uppercase;font-size:clamp(1.7rem,6vw,3.2rem);font-stretch:115%;line-height:1;padding-right:.5em;display:inline-flex;align-items:center;gap:.5em;}
+  .vmarq-track{display:inline-flex;will-change:transform;}
+  .vmarq-track span{font-family:var(--display);font-weight:900;font-style:italic;text-transform:uppercase;font-size:clamp(1.7rem,6vw,3.2rem);font-stretch:115%;line-height:1;padding-right:.5em;display:inline-flex;align-items:center;gap:.5em;transform:skewX(var(--sk,0deg));}
   .vmarq-track i{font-style:normal;color:var(--sun);}
   .vmarq-track b{color:var(--pink);font-weight:900;}
 
@@ -437,6 +437,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
   <div class="vmarq" aria-hidden="true">
     <div class="vmarq-track" id="vmarq">
+      <span>Every pace <i>✺</i> Free forever <b>☀</b> Coffee after <i>✺</i> Long Beach <b>☀</b> Run happy <i>✺</i></span>
       <span>Every pace <i>✺</i> Free forever <b>☀</b> Coffee after <i>✺</i> Long Beach <b>☀</b> Run happy <i>✺</i></span>
       <span>Every pace <i>✺</i> Free forever <b>☀</b> Coffee after <i>✺</i> Long Beach <b>☀</b> Run happy <i>✺</i></span>
     </div>
@@ -1397,7 +1398,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     measureDoc(); addEventListener('resize', measureDoc); addEventListener('load', measureDoc);
     if ('ResizeObserver' in window) new ResizeObserver(measureDoc).observe(document.body);
     let marqW = 0;
-    const measureMarq = () => { vmarq.style.transform = 'none'; marqW = vmarq.scrollWidth / 2; };
+    let mSpeed = 0, lastSk = '';
+    const measureMarq = () => { marqW = vmarq.firstElementChild.getBoundingClientRect().width; };
     measureMarq();
     addEventListener('resize', measureMarq);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(measureMarq);
@@ -1418,13 +1420,14 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       const max = docMax;
       if (dy || !frame.done) { bar.style.setProperty('--p', max > 0 ? (y / max).toFixed(4) : 0); frame.done = 1; }
       if (!REDUCED && marqVisible) {
-        const speed = 1.1 + Math.min(Math.abs(vel) * 2.2, 9);
-        mx -= speed * dt * .06 * (vel < -0.05 ? -1 : 1);
-        const w = marqW;
-        if (w) { mx = ((mx % w) - w) % w; }
-        const sk = Math.max(-14, Math.min(14, -vel * 9));
-        const sx = 1 + Math.min(Math.abs(vel) * .12, .25);
-        vmarq.style.transform = `translate3d(${mx.toFixed(1)}px,0,0) skewX(${sk.toFixed(2)}deg) scaleX(${sx.toFixed(3)})`;
+        // Always drift left. Scrolling only speeds it up and leans the words.
+        const target = Math.min(Math.abs(vel), 4);
+        mSpeed += (target - mSpeed) * .08;
+        mx -= (1.2 + mSpeed * 2.4) * dt * .06;
+        if (marqW) mx %= marqW;
+        vmarq.style.transform = `translate3d(${mx.toFixed(1)}px,0,0)`;
+        const sk = (-Math.min(mSpeed, 3) * 4).toFixed(1);
+        if (sk !== lastSk) { vmarq.style.setProperty('--sk', sk + 'deg'); lastSk = sk; }
       }
       if (!REDUCED && heroVisible) {
         {
